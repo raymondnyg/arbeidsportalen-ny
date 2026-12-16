@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="no">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ARBEIDSPORTALEN – prototype</title>
+<style>
+:root{--bg:#071522;--panel:#102438;--panel2:#142d43;--line:#244158;--text:#eaf3f8;--muted:#9bb0bf;--blue:#2b9bc4;--cyan:#42c5d8;--green:#36c58a;--yellow:#e9b84b;--red:#ed6b6b}
+*{box-sizing:border-box}body{margin:0;background:linear-gradient(135deg,#071522,#0a1d2c 55%,#071522);color:var(--text);font:14px/1.45 Inter,system-ui,Segoe UI,Arial,sans-serif}
+.app{display:grid;grid-template-columns:250px 1fr;min-height:100vh}.sidebar{background:#091a28;border-right:1px solid var(--line);padding:24px 16px;position:sticky;top:0;height:100vh}
+.brand{padding:4px 12px 25px}.brand strong{display:block;font-size:18px;letter-spacing:2px}.brand span{color:var(--cyan);font-size:10px;letter-spacing:2.5px}
+.navlabel{color:#6f899b;font-size:10px;letter-spacing:1.7px;padding:16px 12px 8px}
+nav button{width:100%;border:0;background:transparent;color:#b8c9d4;text-align:left;padding:11px 12px;border-radius:9px;margin:2px 0;cursor:pointer;font-size:13px}
+nav button:hover,nav button.active{background:#17364d;color:white}nav button.active{box-shadow:inset 3px 0 var(--cyan)}
+.sidefoot{position:absolute;bottom:20px;left:28px;color:#7892a4;font-size:11px}
+main{padding:26px 32px 50px;max-width:1600px;width:100%;margin:auto}.topbar{display:flex;justify-content:space-between;align-items:center;margin-bottom:28px;gap:16px}
+.eyebrow{color:var(--cyan);font-size:10px;letter-spacing:2px;text-transform:uppercase}.title{font-size:26px;font-weight:700;margin:4px 0}.sub{color:var(--muted)}
+.user{display:flex;align-items:center;gap:10px;color:#c5d5df}.avatar{background:#1d526d;width:34px;height:34px;border-radius:50%;display:grid;place-items:center;font-weight:700}
+.page{display:none}.page.active{display:block}.grid{display:grid;gap:16px}.stats{grid-template-columns:repeat(4,minmax(0,1fr));margin-bottom:18px}.card{background:linear-gradient(145deg,#11283b,#0e2233);border:1px solid var(--line);border-radius:13px;padding:18px;box-shadow:0 8px 25px #0002}
+.statlabel{color:var(--muted);font-size:12px}.statvalue{font-size:29px;font-weight:750;margin:7px 0 2px}.statnote{font-size:11px;color:#8ca5b5}.green{color:var(--green)}.yellow{color:var(--yellow)}.red{color:var(--red)}.cyan{color:var(--cyan)}
+.two{grid-template-columns:1.3fr 1fr}.three{grid-template-columns:repeat(3,1fr)}h2{font-size:16px;margin:0 0 14px}h3{font-size:14px;margin:0 0 8px}
+.row{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid #20394d}.row:last-child{border-bottom:0}.muted{color:var(--muted)}.pill{display:inline-flex;align-items:center;gap:6px;border-radius:30px;padding:4px 9px;font-size:11px;background:#18394d;color:#b8d9e8}.pill.ok{background:#123c35;color:#71e0b4}.pill.warn{background:#493b1e;color:#f2ca69}.pill.bad{background:#48282d;color:#ff9999}
+.btn{border:1px solid #32617a;background:#17435b;color:#eaf7fb;padding:9px 13px;border-radius:8px;cursor:pointer;font-weight:600}.btn:hover{background:#205875}.btn.primary{background:#087da5;border-color:#159ac4}.btn.ghost{background:transparent}.actions{display:flex;gap:8px;flex-wrap:wrap}.sectionhead{display:flex;justify-content:space-between;align-items:center;margin:5px 0 16px;gap:12px}
+table{width:100%;border-collapse:collapse;font-size:12px}th{text-align:left;color:#8fa8b8;font-weight:600;padding:10px;border-bottom:1px solid var(--line)}td{padding:12px 10px;border-bottom:1px solid #20394d}tr:last-child td{border-bottom:0}
+input,select,textarea{width:100%;background:#091c2b;color:var(--text);border:1px solid #315069;border-radius:8px;padding:10px;font:inherit}label{display:block;color:#9fb5c4;font-size:12px;margin:10px 0 5px}.formgrid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}.formgrid .wide{grid-column:1/-1}.notice{border-left:3px solid var(--yellow);padding:10px 13px;background:#2c2a20;border-radius:6px;color:#f1d58e;margin:12px 0}
+.emptyhint{color:#829bab;font-size:12px;margin-top:8px}.bar{height:7px;background:#20394d;border-radius:9px;overflow:hidden}.bar span{display:block;height:100%;background:var(--cyan);width:72%}
+.tile{background:#102a3e;border:1px solid var(--line);padding:15px;border-radius:11px}.tile strong{font-size:15px}.tile small{display:block;color:var(--muted);margin-top:5px}
+.modalback{display:none;position:fixed;inset:0;background:#0009;z-index:5;align-items:center;justify-content:center;padding:18px}.modalback.show{display:flex}.modal{width:min(600px,100%);background:#10283b;border:1px solid #3a5b72;border-radius:14px;padding:22px;max-height:90vh;overflow:auto}.modalhead{display:flex;justify-content:space-between;align-items:center}.x{background:none;border:0;color:white;font-size:22px;cursor:pointer}
+.toast{position:fixed;right:22px;bottom:22px;background:#123c35;border:1px solid #2e876c;padding:12px 17px;border-radius:9px;display:none;z-index:10}
+@media(max-width:900px){.app{grid-template-columns:1fr}.sidebar{height:auto;position:relative;padding:14px}.brand{padding-bottom:12px}nav{display:flex;overflow:auto;gap:4px}nav button{white-space:nowrap;width:auto}.navlabel,.sidefoot{display:none}main{padding:20px}.stats{grid-template-columns:repeat(2,1fr)}.two,.three{grid-template-columns:1fr}}
+@media(max-width:520px){.stats{grid-template-columns:1fr 1fr}.title{font-size:21px}.topbar{align-items:flex-start}.user span{display:none}.formgrid{grid-template-columns:1fr}.formgrid .wide{grid-column:auto}}
+</style>
+</head>
+<body>
+<div class="app">
+<aside class="sidebar">
+  <div class="brand"><strong>ARBEIDSPORTALEN</strong><span>DRIFT · BÅT · LOKALITET</span></div>
+  <div class="navlabel">ARBEIDSOMRÅDE</div>
+  <nav id="nav">
+    <button class="active" data-page="dashboard">◈ &nbsp; Dashboard</button>
+    <button data-page="boats">▤ &nbsp; Båter</button>
+    <button data-page="localities">⌖ &nbsp; Lokalitet</button>
+    <button data-page="mortality">◉ &nbsp; Dødfisk og miljø</button>
+    <button data-page="tasks">☷ &nbsp; Oppgaver</button>
+    <button data-page="shifts">▦ &nbsp; Skiftplan</button>
+    <button data-page="employees">♙ &nbsp; Ansatte</button>
+    <div class="navlabel">SYSTEM</div>
+    <button data-page="admin">⚙ &nbsp; Administrasjon</button>
+    <button data-page="tv">▣ &nbsp; TV-visning</button>
+  </nav>
+  <div class="sidefoot">DEMO · IKKE KOBLET TIL DATABASE</div>
+</aside>
+<main>
+<header class="topbar"><div><div class="eyebrow">Operativ oversikt</div><div class="title" id="pageTitle">Dashboard</div><div class="sub" id="pageSub">Samlet status for båter, lokaliteter og drift.</div></div><div class="user"><div class="avatar">AD</div><span>Demo · Administrator</span></div></header>
+
+<section class="page active" id="dashboard">
+  <div class="grid stats">
+    <div class="card"><div class="statlabel">Aktive båter</div><div class="statvalue">4</div><div class="statnote">Alle båter i oversikten</div></div>
+    <div class="card"><div class="statlabel">Lokaliteter i drift</div><div class="statvalue">8</div><div class="statnote">Eksempeltall – kan endres</div></div>
+    <div class="card"><div class="statlabel">Åpne oppgaver</div><div class="statvalue yellow">12</div><div class="statnote">3 viktige · 1 kritisk</div></div>
+    <div class="card"><div class="statlabel">Merdstatus i dag</div><div class="statvalue green">94%</div><div class="statnote">Registrert i demooversikten</div></div>
+  </div>
+  <div class="grid two">
+    <div class="card"><div class="sectionhead"><h2>Båtstatus</h2><span class="pill ok">Oppdatert demo</span></div>
+      <div class="row"><div><strong>Lofotjord</strong><div class="muted">Lokalitet: Yttersida</div></div><span class="pill ok">I drift</span></div>
+      <div class="row"><div><strong>Lofotjenta</strong><div class="muted">Lokalitet: Nordvika</div></div><span class="pill ok">I drift</span></div>
+      <div class="row"><div><strong>Njord</strong><div class="muted">Lokalitet: Storholmen</div></div><span class="pill warn">Skiftbytte</span></div>
+      <div class="row"><div><strong>Frøy</strong><div class="muted">Lokalitet: Sørnes</div></div><span class="pill ok">I drift</span></div>
+    </div>
+    <div class="card"><h2>Oppfølging i dag</h2>
+      <div class="row"><div><strong class="red">Merd 4 · Yttersida</strong><div class="muted">Dødfisk ikke tatt opp</div></div><span class="pill bad">Merknad</span></div>
+      <div class="row"><div><strong class="yellow">Nordvika</strong><div class="muted">Miljømåling mangler</div></div><span class="pill warn">Følg opp</span></div>
+      <div class="row"><div><strong>Arbeidsplan</strong><div class="muted">Neste skift starter onsdag</div></div><span class="pill">Planlagt</span></div>
+    </div>
+  </div>
+  <div class="card" style="margin-top:16px"><h2>Driftsmeldinger</h2><div class="row"><div><strong>Husk daglig merdstatus</strong><div class="muted">Registrer status for hver merd, også når dødfisk ikke er tatt opp.</div></div><span class="pill">Forsentral</span></div></div>
+</section>
+
+<section class="page" id="boats"><div class="sectionhead"><h2>Flåteoversikt</h2><button class="btn primary" onclick="toast('Demo: Ny båt kan legges til i den ferdige løsningen.')">＋ Legg til båt</button></div><div class="grid two">
+<div class="tile"><strong>Lofotjord</strong><small>Aktiv · Yttersida · Skiftlag A</small><span class="pill ok">I drift</span></div>
+<div class="tile"><strong>Lofotjenta</strong><small>Aktiv · Nordvika · Skiftlag B</small><span class="pill ok">I drift</span></div>
+<div class="tile"><strong>Njord</strong><small>Aktiv · Storholmen · Skiftbytte</small><span class="pill warn">Skiftbytte</span></div>
+<div class="tile"><strong>Frøy</strong><small>Aktiv · Sørnes · Skiftlag A</small><span class="pill ok">I drift</span></div>
+</div><p class="emptyhint">Båttilknytning registreres per skift – ansatte er ikke låst til én båt.</p></section>
+
+<section class="page" id="localities"><div class="sectionhead"><h2>Lokaliteter</h2><button class="btn primary" onclick="toast('Demo: Lokalitet kan opprettes i administrasjonen.')">＋ Legg til lokalitet</button></div><div class="card"><table><thead><tr><th>Lokalitet</th><th>Aktiv båt</th><th>Merder</th><th>Status</th></tr></thead><tbody><tr><td>Yttersida</td><td>Lofotjord</td><td>8</td><td><span class="pill ok">I drift</span></td></tr><tr><td>Nordvika</td><td>Lofotjenta</td><td>10</td><td><span class="pill ok">I drift</span></td></tr><tr><td>Storholmen</td><td>Njord</td><td>6</td><td><span class="pill warn">Skiftbytte</span></td></tr><tr><td>Sørnes</td><td>Frøy</td><td>8</td><td><span class="pill ok">I drift</span></td></tr></tbody></table></div><p class="emptyhint">Når en båt settes på en lokalitet, skal lokalitetens aktive oppgaver følge med båten.</p></section>
+
+<section class="page" id="mortality">
+ <div class="sectionhead"><h2>Dødfisk og miljø</h2><button class="btn primary" onclick="openModal('mortalityModal')">＋ Ny merdregistrering</button></div>
+ <div class="notice">Demooversikt. Forsentral har lesetilgang i den planlagte løsningen. Driftoperatør registrerer på lokaliteten vedkommende er satt opp på.</div>
+ <div class="grid stats"><div class="card"><div class="statlabel">Registrert i dag</div><div class="statvalue">18</div><div class="statnote">Eksempel: antall fisk</div></div><div class="card"><div class="statlabel">Ingen dødfisk observert</div><div class="statvalue green">21</div><div class="statnote">Merdregistreringer</div></div><div class="card"><div class="statlabel">Ikke tatt opp</div><div class="statvalue red">1</div><div class="statnote">Krever merknad</div></div><div class="card"><div class="statlabel">Mangler status</div><div class="statvalue yellow">2</div><div class="statnote">Må følges opp</div></div></div>
+ <div class="grid two"><div class="card"><h2>Status per merd</h2><table><thead><tr><th>Lokalitet / merd</th><th>Status</th><th>Merknad / årsaker</th></tr></thead><tbody><tr><td>Yttersida · Merd 1</td><td><span class="pill ok">Registrert</span></td><td>HSMB 8 · Sårfisk 4</td></tr><tr><td>Yttersida · Merd 2</td><td><span class="pill ok">Ingen dødfisk</span></td><td>–</td></tr><tr><td>Yttersida · Merd 4</td><td><span class="pill bad">Ikke tatt opp</span></td><td>Dårlig vær og vind</td></tr><tr><td>Nordvika · Merd 3</td><td><span class="pill warn">Mangler</span></td><td>Ingen registrering ennå</td></tr></tbody></table></div>
+ <div class="card"><h2>Miljømålinger · Yttersida</h2><div class="row"><span>Sjøtemperatur</span><strong>8,4 °C</strong></div><div class="row"><span>Lufttemperatur</span><strong>6,1 °C</strong></div><div class="row"><span>Vind</span><strong>7,2 m/s · NV</strong></div><div class="row"><span>Oksygen</span><strong>8,6 mg/l</strong></div><p class="emptyhint">Eksempelmålinger – ikke faktiske driftsdata.</p></div></div>
+ <div class="card" style="margin-top:16px"><h2>Dødsårsaker i registreringen</h2><div class="actions"><span class="pill">Annet</span><span class="pill">Behandling</span><span class="pill">Destruering</span><span class="pill">Fugleskade</span><span class="pill">HSMB</span><span class="pill">IPN</span><span class="pill">Kjønnsmoden</span><span class="pill">Svimere</span><span class="pill">Sårfisk</span><span class="pill">Filet</span></div></div>
+</section>
+
+<section class="page" id="tasks"><div class="sectionhead"><h2>Oppgaver</h2><button class="btn primary" onclick="openModal('taskModal')">＋ Ny oppgave</button></div><div class="card"><table><thead><tr><th>Oppgave</th><th>Tilknytning</th><th>Prioritet</th><th>Frist</th><th>Status</th></tr></thead><tbody><tr><td>Kontrollere fortøyning</td><td>Yttersida</td><td><span class="pill bad">Kritisk</span></td><td>I dag</td><td>Åpen</td></tr><tr><td>Skifte arbeidslys</td><td>Lofotjenta</td><td><span class="pill warn">Viktig</span></td><td>18.12</td><td>Pågår</td></tr><tr><td>Gjennomgå merdstatus</td><td>Nordvika</td><td><span class="pill">Normal</span></td><td>19.12</td><td>Åpen</td></tr></tbody></table></div></section>
+
+<section class="page" id="shifts"><div class="sectionhead"><h2>Skiftplan</h2><span class="pill cyan">Uke starter onsdag</span></div><div class="card"><h2>Eksempeluke · onsdag 16. – tirsdag 22. desember</h2><table><thead><tr><th>Båt</th><th>Skiftlag</th><th>Ansatte</th><th>Periode</th></tr></thead><tbody><tr><td>Lofotjord</td><td>A</td><td>Ola, Kari, Per</td><td>16.–22. des.</td></tr><tr><td>Lofotjenta</td><td>B</td><td>Anne, Morten, Lars</td><td>16.–22. des.</td></tr><tr><td>Njord</td><td>A</td><td>Ida, Erik, Jon</td><td>16.–22. des.</td></tr><tr><td>Frøy</td><td>B</td><td>Eva, Tom, Nina</td><td>16.–22. des.</td></tr></tbody></table><p class="emptyhint">Eksempeldata. Båt og lokalitet tildeles per skift.</p></div></section>
+
+<section class="page" id="employees"><div class="sectionhead"><h2>Ansatte og kompetanse</h2><button class="btn primary" onclick="toast('Demo: Ansattprofil opprettes av administrator.')">＋ Legg til ansatt</button></div><div class="card"><table><thead><tr><th>Ansatt</th><th>Rolle</th><th>Kompetanse</th><th>Status</th></tr></thead><tbody><tr><td>Ola Nordmann</td><td>Driftoperatør</td><td>D6 · Helseattest · Førstehjelp</td><td><span class="pill ok">Aktiv</span></td></tr><tr><td>Kari Hansen</td><td>Driftoperatør</td><td>D6 · Sikkerhetskurs</td><td><span class="pill ok">Aktiv</span></td></tr><tr><td>Anne Olsen</td><td>Forsentral</td><td>–</td><td><span class="pill ok">Aktiv</span></td></tr><tr><td>Per Johansen</td><td>Driftsleder</td><td>D6 · Kranførerbevis</td><td><span class="pill ok">Aktiv</span></td></tr></tbody></table><p class="emptyhint">Kompetanseoversikten er et internt støtteverktøy, ikke automatisk myndighetsgodkjenning.</p></div></section>
+
+<section class="page" id="admin"><div class="sectionhead"><h2>Administrasjon</h2><span class="pill">Kun administrator</span></div><div class="grid two"><div class="card"><h2>Systemoppsett</h2><div class="row"><span>Båter</span><strong>4 registrert</strong></div><div class="row"><span>Lokaliteter</span><strong>8 registrert</strong></div><div class="row"><span>Dødsårsaker</span><strong>10 aktive</strong></div><div class="row"><span>Skiftperiode</span><strong>Onsdag–tirsdag</strong></div></div><div class="card"><h2>Roller og tilgang</h2><div class="row"><span>Administrator</span><span class="pill">Full tilgang</span></div><div class="row"><span>Driftsleder</span><span class="pill">Driftsoversikt</span></div><div class="row"><span>Forsentral</span><span class="pill warn">Lesetilgang dødfisk</span></div><div class="row"><span>Driftoperatør</span><span class="pill">Tildelt lokalitet</span></div><div class="notice">Tilgangene i denne prototypen er kun illustrert. De håndheves ikke av databasen ennå.</div></div></div></section>
+
+<section class="page" id="tv"><div class="sectionhead"><h2>Informasjonsskjerm om bord</h2><button class="btn" onclick="document.getElementById('tvboard').classList.toggle('tvlarge')">Bytt visning</button></div><div class="card" id="tvboard" style="padding:28px"><div class="eyebrow">BÅTSTATUS · LIVE-VISNING DEMO</div><div style="font-size:34px;font-weight:800;margin:6px 0">LOFOTJORD</div><div class="muted">Nåværende lokalitet: YTTERSIDА</div><div class="grid three" style="margin-top:25px"><div class="tile"><div class="muted">Dagens oppgaver</div><strong style="font-size:30px">4</strong></div><div class="tile"><div class="muted">Driftsmeldinger</div><strong style="font-size:30px">2</strong></div><div class="tile"><div class="muted">Merdstatus</div><strong class="green" style="font-size:30px">OK</strong></div></div><div class="notice" style="margin-top:22px">Husk registrering av status for alle merder. Dersom dødfisk ikke tas opp, må årsak merkes.</div><p class="muted">Denne skjermen er kun for informasjon – ingen knapper for å endre eller fullføre oppgaver.</p></div></section>
+</main></div>
+
+<div class="modalback" id="mortalityModal"><div class="modal"><div class="modalhead"><h2>Ny dødfiskregistrering · demo</h2><button class="x" onclick="closeModal('mortalityModal')">×</button></div>
+<label>Lokalitet</label><select><option>Yttersida</option><option>Nordvika</option><option>Storholmen</option></select>
+<label>Merd</label><select><option>Merd 1</option><option>Merd 2</option><option>Merd 3</option><option>Merd 4</option></select>
+<label>Status</label><select id="mortStatus" onchange="document.getElementById('reasonBox').style.display=this.value==='not_collected'?'block':'none'"><option value="collected">Dødfisk tatt opp</option><option value="none">Ingen dødfisk observert</option><option value="not_collected">Dødfisk ikke tatt opp</option></select>
+<div id="causeBox"><label>Dødsårsak og antall (flere årsaker kan legges til)</label><div class="formgrid"><select><option>HSMB</option><option>Annet</option><option>Behandling</option><option>Destruering</option><option>Fugleskade</option><option>IPN</option><option>Kjønnsmoden</option><option>Svimere</option><option>Sårfisk</option><option>Filet</option></select><input type="number" min="1" placeholder="Antall fisk"></div><button class="btn ghost" style="margin-top:8px" onclick="toast('Demo: ekstra årsakslinje lagt til visuelt i ferdig løsning.')">＋ Legg til dødsårsak</button></div>
+<div id="reasonBox" style="display:none"><label>Merknad – hvorfor ble dødfisk ikke tatt opp?</label><textarea rows="3" placeholder="Skriv årsak..."></textarea></div><div class="actions" style="margin-top:18px"><button class="btn primary" onclick="closeModal('mortalityModal');toast('Demo: Registreringen er ikke lagret i databasen.')">Lagre demo</button><button class="btn ghost" onclick="closeModal('mortalityModal')">Avbryt</button></div></div></div>
+<div class="modalback" id="taskModal"><div class="modal"><div class="modalhead"><h2>Ny oppgave · demo</h2><button class="x" onclick="closeModal('taskModal')">×</button></div><label>Tittel</label><input placeholder="Hva skal gjøres?"><label>Beskrivelse</label><textarea rows="3" placeholder="Beskriv oppgaven"></textarea><div class="formgrid"><div><label>Prioritet</label><select><option>Normal</option><option>Viktig</option><option>Kritisk</option></select></div><div><label>Tilknytning</label><select><option>Lokalitet</option><option>Båt</option><option>Felles</option></select></div></div><div class="actions" style="margin-top:18px"><button class="btn primary" onclick="closeModal('taskModal');toast('Demo: Oppgaven er ikke lagret i databasen.')">Lagre demo</button><button class="btn ghost" onclick="closeModal('taskModal')">Avbryt</button></div></div></div>
+<div class="toast" id="toast"></div>
+<script>
+const titles={dashboard:['Dashboard','Samlet status for båter, lokaliteter og drift.'],boats:['Båter','Flåteoversikt og aktiv tilknytning per skift.'],localities:['Lokaliteter','Lokaliteter, merder og aktiv båt.'],mortality:['Dødfisk og miljø','Registrering per merd, med miljømålinger og historikk.'],tasks:['Oppgaver','Oppgaver på båt, lokalitet og fellesnivå.'],shifts:['Skiftplan','Skiftplan med uke fra onsdag til tirsdag.'],employees:['Ansatte','Personprofiler, roller og kompetanse.'],admin:['Administrasjon','Oppsett av båter, lokaliteter, dødsårsaker og roller.'],tv:['TV-visning','Skrivebeskyttet informasjonsskjerm for båt.']};
+document.querySelectorAll('nav button[data-page]').forEach(b=>b.addEventListener('click',()=>{document.querySelectorAll('nav button').forEach(x=>x.classList.remove('active'));b.classList.add('active');document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));document.getElementById(b.dataset.page).classList.add('active');document.getElementById('pageTitle').textContent=titles[b.dataset.page][0];document.getElementById('pageSub').textContent=titles[b.dataset.page][1];window.scrollTo(0,0)}));
+function openModal(id){document.getElementById(id).classList.add('show')}function closeModal(id){document.getElementById(id).classList.remove('show')}
+function toast(msg){let t=document.getElementById('toast');t.textContent=msg;t.style.display='block';setTimeout(()=>t.style.display='none',2800)}
+</script>
+</body></html>
