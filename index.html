@@ -73,13 +73,15 @@ $('#turnusGroup').onchange=()=>{const g=$('#turnusGroup').value,l=$('#turnusLoca
 $('#turnusLocality').onchange=()=>$('#turnusGroup').dispatchEvent(new Event('change'));
 function resetTurnusTeamEditor(){turnusEditing=null;$('#turnusTeamForm').reset();$('#turnusPeople').querySelectorAll('input').forEach(i=>i.checked=false);$('#saveTurnusTeam').textContent='Lagre fast bemanning';$('#cancelTurnusEdit').classList.add('hidden');$('#turnusEditHint').textContent='';}
 $('#cancelTurnusEdit').onclick=resetTurnusTeamEditor;
-$('#turnusTeamForm').onsubmit=async e=>{e.preventDefault();try{const locality_id=$('#turnusLocality').value,vessel_id=$('#turnusVessel').value,shift_group=$('#turnusGroup').value,ids=[...$('#turnusPeople').querySelectorAll('input:checked')].map(i=>i.value);if(!locality_id||!vessel_id)throw Error('Velg både lokalitet og normalbåt.');if(!ids.length)throw Error('Velg minst én ansatt.');
+$('#turnusTeamForm').onsubmit=async e=>{e.preventDefault();try{const locality_id=$('#turnusLocality').value,vessel_id=$('#turnusVessel').value,shift_group=$('#turnusGroup').value,ids=[...$('#turnusPeople').querySelectorAll('input:checked')].map(i=>i.value);if(!locality_id||!vessel_id)throw Error('Velg både lokalitet og normalbåt.');if(!ids.length&&!turnusEditing)throw Error('Velg minst én ansatt når du oppretter ny fast bemanning.');
  if(turnusEditing){
   const current=turnusTeams.filter(x=>x.locality_id===turnusEditing.locality_id&&x.shift_group===turnusEditing.shift_group);
+  if(!ids.length){const del=await db.from('turnus_team_members').delete().eq('locality_id',turnusEditing.locality_id).eq('shift_group',turnusEditing.shift_group);if(del.error)throw del.error;}else{
   const remove=current.filter(x=>!ids.includes(x.user_id));const add=ids.filter(id=>!current.some(x=>x.user_id===id));
   const upd=await db.from('turnus_team_members').update({vessel_id}).eq('locality_id',turnusEditing.locality_id).eq('shift_group',turnusEditing.shift_group);if(upd.error)throw upd.error;
   if(remove.length){const del=await db.from('turnus_team_members').delete().in('id',remove.map(x=>x.id));if(del.error)throw del.error;}
   if(add.length){const ins=await db.from('turnus_team_members').insert(add.map(user_id=>({locality_id:turnusEditing.locality_id,vessel_id,shift_group:turnusEditing.shift_group,user_id,created_by:user.id})));if(ins.error)throw ins.error;}
+  }
  }else{
   const del=await db.from('turnus_team_members').delete().eq('locality_id',locality_id).eq('shift_group',shift_group);if(del.error)throw del.error;
   const ins=await db.from('turnus_team_members').insert(ids.map(user_id=>({locality_id,vessel_id,shift_group,user_id,created_by:user.id})));if(ins.error)throw ins.error;
