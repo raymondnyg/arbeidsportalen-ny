@@ -74,6 +74,7 @@ async function loadTasks(){const t=(await rows('tasks',{order:'due_at'})).filter
  $('#shiftPeople').innerHTML=cache.people.filter(p=>p.active).map(p=>`<label class="card" style="margin:0;display:flex;align-items:center;gap:10px"><input type="checkbox" name="employee_ids" value="${esc(p.id)}" style="width:auto;margin:0"><span>${esc(p.full_name||p.email||'Ansatt')}</span></label>`).join('')||'<p class="muted">Ingen aktive ansatte. Opprett ansatte først.</p>';
 }async function loadAbsences(){
  if(!roleIs('administrator','driftsleder')){ $('#absenceList').textContent='Fraværsoversikten er tilgjengelig for driftsleder og administrator.';$('#absenceGaps').textContent='';return; }
+ try{
  const [shifts,assignments,absences,baseTeams]=await Promise.all([rows('shifts',{order:'starts_on'}),rows('shift_assignments'),rows('shift_absences',{order:'created_at'}),rows('turnus_team_members')]);
  const today=new Date();today.setHours(0,0,0,0);const todayIso=today.toISOString().slice(0,10);
  const upcoming=shifts.filter(s=>s.ends_on>=todayIso).sort((a,b)=>a.starts_on.localeCompare(b.starts_on));
@@ -86,6 +87,13 @@ async function loadTasks(){const t=(await rows('tasks',{order:'due_at'})).filter
  for(const sh of upcoming){const actual=assignments.filter(a=>a.shift_id===sh.id);const base=(sh.shift_group==='odd'||sh.shift_group==='even')?baseTeams.filter(t=>t.locality_id===sh.locality_id&&t.shift_group===sh.shift_group).map(t=>t.user_id):[];const missing=base.filter(id=>!actual.some(a=>a.user_id===id));if(missing.length)gaps.push({sh,missing});}
  $('#absenceGaps').innerHTML=gaps.length?gaps.map(({sh,missing})=>`<div class="row"><span><b>${esc(sh.starts_on)} · ${esc(cache.localities.find(l=>l.id===sh.locality_id)?.name||'Lokalitet')}</b><br><span class="muted">Mangler: ${missing.map(id=>esc(cache.people.find(p=>p.id===id)?.full_name||'Ukjent')).join(', ')}</span></span><span class="pill">${missing.length} mangler</span></div>`).join(''):'Ingen mangler fra fast grunnbemanning i kommende skift.';
  $('#absenceList').innerHTML=absences.length?absences.map(a=>{const sh=shifts.find(x=>x.id===a.shift_id);return `<div class="row"><span><b>${esc(cache.people.find(p=>p.id===a.absent_user_id)?.full_name||'Ukjent ansatt')} · ${esc(a.reason)}</b><br><span class="muted">${esc(sh?.starts_on||'Skift slettet')} · Vikar: ${esc(cache.people.find(p=>p.id===a.replacement_user_id)?.full_name||'Ikke registrert')}${a.notes?' · '+esc(a.notes):''}</span></span><button type="button" data-absence-delete="${a.id}">Fjern registrering</button></div>`}).join(''):'Ingen fravær registrert.';
+
+ }catch(e){
+  const message=esc(e?.message||e||'Ukjent feil');
+  if($('#absenceList'))$('#absenceList').innerHTML='<p class="error">Kunne ikke hente fraværsoversikten: '+message+'</p>';
+  if($('#absenceGaps'))$('#absenceGaps').textContent='Fraværsdata er ikke tilgjengelig akkurat nå.';
+  console.error('loadAbsences:',e);
+ }
 }
 async function loadEmployees(){
  let r=await rows('user_roles');
