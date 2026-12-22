@@ -169,6 +169,65 @@ async function refresh(){
   await loadBoatWorkspace();if($('#tvVessel').value)await loadTV();
  }catch(e){fail(e);console.error('refresh failed',e);$('#workdayContext').innerHTML='<span class="error">Kunne ikke laste grunnlisten: '+esc(e.message||e)+'</span>';}
 }
+let driftsplanAssignments=[];
+function mountDriftsplanEditors(){
+ const move=(selector,target)=>{const el=$(selector),box=$(target);if(el&&box&&!box.contains(el))box.appendChild(el);};
+ move('#turnusTeamForm','#dpCrewEditor');
+ move('#shiftForm','#dpShiftEditor');move('#shiftEditor','#dpShiftEditor');
+ move('#absenceForm','#dpAbsenceEditor');
+}
+async function loadDriftsplan(){
+ if(!roleIs('administrator','driftsleder'))return;
+ mountDriftsplanEditors();
+ const localitySel=$('#driftsplanLocality'), prior=localitySel.value;
+ opts(localitySel,cache.localities.filter(x=>x.active!==false),'name','id','Alle lokaliteter');
+ if(prior)localitySel.value=prior;
+ opts($('#moveVessel'),cache.vessels.filter(x=>x.active!==false),'name','id','Velg båt');
+ opts($('#moveLocality'),cache.localities.filter(x=>x.active!==false),'name','id','Velg lokalitet');
+ try{
+  const [placements,shifts,assignments,teams,absences]=await Promise.all([
+   rows('vessel_locality_assignments',{order:'effective_from'}),rows('shifts',{order:'starts_on'}),rows('shift_assignments'),rows('turnus_team_members'),rows('shift_absences')
+  ]);
+  driftsplanAssignments=placements.filter(x=>!x.effective_to);
+  const selected=localitySel.value;
+  const localities=cache.localities.filter(l=>!selected||l.id===selected);
+  const unassigned=cache.vessels.filter(v=>!driftsplanAssignments.some(p=>p.vessel_id===v.id));
+  const today=new Date();today.setHours(0,0,0,0);const iso=today.toISOString().slice(0,10);
+  $('#driftsplanContent').innerHTML=localities.map(loc=>{
+   const boats=cache.vessels.filter(v=>driftsplanAssignments.some(p=>p.vessel_id===v.id&&p.locality_id===loc.id));
+   const boatCards=boats.map(v=>{
+    const placement=driftsplanAssignments.find(p=>p.vessel_id===v.id), future=shifts.filter(x=>x.vessel_id===v.id&&x.ends_on>=iso).sort((a,b)=>a.starts_on.localeCompare(b.starts_on));
+    const crew=teams.filter(t=>t.vessel_id===v.id).map(t=>`${t.shift_group==='odd'?'Oddetallsuker':'Partallsuker'}: ${cache.people.find(p=>p.id===t.user_id)?.full_name||'Ukjent'}`);
+    const upcoming=future.slice(0,3).map(sh=>{const names=assignments.filter(a=>a.shift_id===sh.id).map(a=>cache.people.find(p=>p.id===a.user_id)?.full_name||'Ukjent');return `<div class="workitem"><b>${esc(sh.starts_on)} – ${esc(sh.ends_on)}</b><div class="muted">${esc(sh.shift_group||'Skift')} · ${names.map(esc).join(', ')||'Ingen bemanning registrert'}</div></div>`}).join('');
+    const absenceRows=absences.filter(a=>future.some(sh=>sh.id===a.shift_id));
+    return `<div class="card"><div class="row"><div><h4>${esc(v.name)}</h4><span class="muted">På lokaliteten siden ${esc(placement?.effective_from||'ukjent dato')}</span></div><button type="button" data-prefill-move="${esc(v.id)}">Flytt båt</button></div><b>Fast mannskap</b><div>${crew.map(x=>`<div class="row">${esc(x)}</div>`).join('')||'<p class="muted">Ingen grunnbemanning knyttet til denne båten ennå.</p>'}</div><div class="row"><span class="muted">Endre bemanning</span><span><button type="button" data-edit-crew="${esc(v.id)}|${esc(loc.id)}|odd">Oddetall</button> <button type="button" data-edit-crew="${esc(v.id)}|${esc(loc.id)}|even">Partall</button></span></div><b>Kommende skift</b>${upcoming||'<p class="muted">Ingen kommende skift.</p>'}<div class="muted">Fravær registrert på kommende skift: ${absenceRows.length}</div></div>`;
+   }).join('');
+   return `<div class="card"><h3>${esc(loc.name)}</h3><p class="muted">${boats.length} båt(er) registrert på lokaliteten</p>${boatCards||'<p class="muted">Ingen båter er plassert her ennå.</p>'}</div>`;
+  }).join('')||'<p class="muted">Ingen lokaliteter registrert.</p>';
+  if(!selected&&unassigned.length)$('#driftsplanContent').insertAdjacentHTML('beforeend',`<div class="notice"><b>Båter uten registrert plassering:</b> ${unassigned.map(v=>esc(v.name)).join(', ')}. Velg båt og lokalitet i skjemaet under for å registrere plassering.</div>`);
+ }catch(e){$('#driftsplanContent').innerHTML=`<p class="error">Kunne ikke hente Driftsplan. Kontroller at SQL-oppgraderingen er kjørt: ${esc(e.message||e)}</p>`;}
+}
+$('#refreshDriftsplan').onclick=loadDriftsplan;
+$('#driftsplanLocality').onchange=loadDriftsplan;
+$('#driftsplanContent').onclick=e=>{
+ const crewBtn=e.target.closest('[data-edit-crew]');
+ if(crewBtn){const [vesselId,localityId,group]=crewBtn.dataset.editCrew.split('|');
+ $('#turnusLocality').value=localityId;$('#turnusGroup').value=group;$('#turnusVessel').value=vesselId;
+ const existing=turnusTeams.filter(x=>x.locality_id===localityId&&x.vessel_id===vesselId&&x.shift_group===group);
+ $('#turnusPeople').querySelectorAll('input').forEach(i=>i.checked=existing.some(x=>x.user_id===i.value));
+ turnusEditing={shift_group:group,locality_id:localityId,vessel_id:vesselId};$('#saveTurnusTeam').textContent='Lagre endringer';$('#cancelTurnusEdit').classList.remove('hidden');$('#turnusEditHint').textContent='Du endrer fast bemanning for '+(group==='odd'?'odd: Oddetallsuker':'even: Partallsuker')+'.';
+ $('#dpCrewDetails').open=true;$('#dpCrewEditor').scrollIntoView({behavior:'smooth',block:'center'});return;}
+ const id=e.target.dataset.prefillMove;if(id){$('#moveVessel').value=id;$('#moveVesselForm').scrollIntoView({behavior:'smooth',block:'center'});}
+};
+$('#moveVesselForm').onsubmit=async e=>{e.preventDefault();try{
+ if(!roleIs('administrator','driftsleder'))throw Error('Bare administrator og driftsleder kan flytte båter.');
+ const vessel_id=$('#moveVessel').value,locality_id=$('#moveLocality').value;if(!vessel_id||!locality_id)throw Error('Velg både båt og lokalitet.');
+ const current=driftsplanAssignments.find(x=>x.vessel_id===vessel_id);
+ if(current?.locality_id===locality_id)throw Error('Båten er allerede registrert på denne lokaliteten.');
+ if(current){const {error}=await db.from('vessel_locality_assignments').update({effective_to:new Date().toISOString().slice(0,10)}).eq('id',current.id);if(error)throw error;}
+ const {error}=await db.from('vessel_locality_assignments').insert({vessel_id,locality_id,effective_from:new Date().toISOString().slice(0,10),assigned_by:user.id});if(error)throw error;
+ e.target.reset();await loadDriftsplan();say('Båtens plassering er oppdatert. Skifthistorikk og fast bemanning er uendret.');
+ }catch(x){fail(x)}};
 async function loadBoatWorkspace(){
  const vesselId=$('#workdayVessel')?.value;
  if(!vesselId){$('#workdayContext').textContent='Velg båten du jobber på.';$('#boatTaskList').textContent='Ingen båt valgt.';$('#boatMessageList').textContent='Ingen båt valgt.';$('#boatCrewList').textContent='Ingen båt valgt.';return;}
