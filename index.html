@@ -304,7 +304,22 @@ $('#turnusTeamForm').onsubmit=async e=>{e.preventDefault();try{const locality_id
   const del=await db.from('turnus_team_members').delete().eq('locality_id',locality_id).eq('vessel_id',vessel_id).eq('shift_group',shift_group);if(del.error)throw del.error;
   const ins=await db.from('turnus_team_members').insert(ids.map(user_id=>({locality_id,vessel_id,shift_group,user_id,created_by:user.id})));if(ins.error)throw ins.error;
  }
- resetTurnusTeamEditor();await Promise.all([loadTurnus(),loadDriftsplan(),loadShifts()]);say('Fast bemanning er oppdatert.');
+ // Synkroniser bare kommende skift for denne båten og ukegruppen med den nye faste bemanningen.
+ // Tidligere skift beholdes urørt, og vikarer/utlån (is_temporary=true) bevares.
+ const today=new Date();const todayIso=[today.getFullYear(),String(today.getMonth()+1).padStart(2,'0'),String(today.getDate()).padStart(2,'0')].join('-');
+ const futureResult=await db.from('shifts').select('id').eq('vessel_id',vessel_id).eq('shift_group',shift_group).gte('ends_on',todayIso);
+ if(futureResult.error)throw futureResult.error;
+ for(const sh of (futureResult.data||[])){
+  const ar=await db.from('shift_assignments').select('id,user_id,is_temporary').eq('shift_id',sh.id);
+  if(ar.error)throw ar.error;
+  const currentAssignments=ar.data||[];
+  const removeAssignments=currentAssignments.filter(a=>a.is_temporary!==true&&!ids.includes(a.user_id));
+  if(removeAssignments.length){const del=await db.from('shift_assignments').delete().in('id',removeAssignments.map(a=>a.id));if(del.error)throw del.error;}
+  const present=new Set(currentAssignments.filter(a=>!removeAssignments.some(r=>r.id===a.id)).map(a=>a.user_id));
+  const addAssignments=ids.filter(id=>!present.has(id));
+  if(addAssignments.length){const ins=await db.from('shift_assignments').insert(addAssignments.map(user_id=>({shift_id:sh.id,user_id,assignment_role:'Driftoperatør',assigned_by:user.id,is_temporary:false})));if(ins.error)throw ins.error;}
+ }
+ resetTurnusTeamEditor();await Promise.all([loadTurnus(),loadDriftsplan(),loadShifts()]);say('Fast bemanning er oppdatert. Kommende skift er synkronisert; historiske skift og vikarer er beholdt.');
  }catch(x){fail(x)}};
 let calendarTypes=[];
 async function loadCalendar(){const box=$('#calendarList');if(!box)return;try{calendarTypes=await rows('calendar_event_types',{order:'sort_order',asc:true});calendarTypes=calendarTypes.filter(t=>t.is_active!==false);opts($('#calendarEventType'),calendarTypes,'name','name','Velg type');const typeBox=$('#calendarTypeList');if(typeBox)typeBox.innerHTML=calendarTypes.map(t=>`<div class="row"><span>${esc(t.name)}</span><button type="button" data-remove-calendar-type="${esc(t.id)}">Fjern</button></div>`).join('')||'<p class="muted">Ingen aktivitetstyper.</p>';const data=await rows('calendar_events',{order:'starts_at',asc:true});const now=new Date();box.innerHTML=data.filter(x=>new Date(x.starts_at)>=new Date(now.getTime()-86400000)).map(x=>`<div class="workitem"><b>${esc(x.event_type)}</b><div>${new Date(x.starts_at).toLocaleString('no-NO')}${x.ends_at?' – '+new Date(x.ends_at).toLocaleString('no-NO'):''} · ${esc(cache.localities.find(l=>l.id===x.locality_id)?.name||'Ukjent lokalitet')}${x.vessel_id?' · '+esc(cache.vessels.find(v=>v.id===x.vessel_id)?.name||'') : ''}</div>${x.notes?`<small class="muted">${esc(x.notes)}</small>`:''}${roleIs('administrator','driftsleder')?`<div><button type="button" data-delete-calendar-event="${esc(x.id)}">Slett aktivitet</button></div>`:''}</div>`).join('')||'<p class="muted">Ingen kommende aktiviteter.</p>';}catch(e){box.innerHTML='<p class="error">Kalenderen kunne ikke lastes: '+esc(e.message||e)+'. Kontroller at kalenderens SQL-migrering og type-migrering er kjørt.</p>';}}
