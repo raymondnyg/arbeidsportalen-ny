@@ -70,6 +70,44 @@ body.tv-account #tvContent .tv-foot{flex:0 0 auto;padding-top:.4vh}
 #tvContent .tv-task-title{font-weight:800;line-height:1.25}
 #tvContent .tv-task-description{font-size:clamp(14px,1.05vw,20px);font-weight:400;line-height:1.35;color:#d7e3ec;white-space:pre-wrap;margin:.35vh 0 0 1.6em}
 #tvContent .tv-task-title small{font-size:.72em;font-weight:400;color:#b7c7d3}
+
+/* TV-FULLSKJERM: lås TV-konto til hele skjermflaten, uten maks-bredde eller sidekolonner */
+html:has(body.tv-account), html:has(body.tv-kiosk),
+html:has(body.tv-account) body, html:has(body.tv-kiosk) body {
+  width:100%; height:100%; min-height:100%; margin:0; overflow:hidden;
+}
+body.tv-account #app, body.tv-kiosk #app,
+#app.tv-account, #app.tv-kiosk {
+  display:block!important; position:fixed!important; inset:0!important;
+  width:100vw!important; height:100vh!important; height:100dvh!important;
+  min-height:0!important; max-width:none!important; margin:0!important;
+  padding:0!important; overflow:hidden!important;
+}
+body.tv-account #app>main, body.tv-kiosk #app>main,
+#app.tv-account>main, #app.tv-kiosk>main {
+  display:block!important; position:absolute!important; inset:0!important;
+  width:100%!important; height:100%!important; min-height:0!important;
+  max-width:none!important; margin:0!important; padding:0!important;
+  overflow:hidden!important;
+}
+body.tv-account #tv, body.tv-kiosk #tv {
+  display:block!important; position:absolute!important; inset:0!important;
+  width:100%!important; height:100%!important; min-height:0!important;
+  margin:0!important; padding:0!important; overflow:hidden!important;
+}
+body.tv-account #tv>.card, body.tv-kiosk #tv>.card {
+  width:100%!important; height:100%!important; min-height:0!important;
+  max-width:none!important; margin:0!important; padding:1.2vw!important;
+  border:0!important; border-radius:0!important; box-shadow:none!important;
+}
+body.tv-account #tvContent, body.tv-kiosk #tvContent {
+  width:100%!important; max-width:none!important; min-width:0!important;
+}
+@media(max-width:760px){
+  body.tv-account #app>main, body.tv-kiosk #app>main {overflow:auto!important}
+  body.tv-account #tv, body.tv-kiosk #tv {position:relative!important;min-height:100dvh!important;overflow:visible!important}
+  body.tv-account #tv>.card, body.tv-kiosk #tv>.card {min-height:100dvh!important;height:auto!important}
+}
 </style></head><body>
 <section id="auth"><h2>ARBEIDSPORTALEN</h2><p class="muted">DRIFT · BÅT · LOKALITET</p><form id="login"><label>E-post</label><input id="email" type="email" required autocomplete="username"><label>Passord</label><input id="password" type="password" required autocomplete="current-password"><button class="primary">Logg inn</button></form><button id="forgot">Glemt passord?</button><p id="authError" class="error"></p><p class="muted">Brukerkonto opprettes av administrator.</p></section>
 <div id="app" class="shell hidden"><aside><h2>ARBEIDSPORTALEN</h2><small>DRIFT · BÅT · LOKALITET</small><nav id="nav"><button data-page="workday" class="active">Min arbeidsdag</button><button data-page="dashboard">Driftsoversikt</button><button data-page="boats">Båter</button><button data-page="localities">Lokaliteter og merder</button><button data-page="mortality">Dødfisk og miljø</button><button data-page="tasks">Oppgaver</button><button data-page="messages">Beskjeder</button><button data-page="calendar">Driftskalender</button><button data-page="driftsplan">Driftsplan</button><button data-page="employees">Ansatte og kompetanse</button><button data-page="admin">Administrasjon</button><button data-page="tv">TV-visning</button></nav><p class="muted" id="roleLabel"></p><button id="logout">Logg ut</button></aside><main><header class="top"><div><div class="pill">OPERATIV OVERSIKT</div><h1 id="title">Dashboard</h1><span class="muted" id="who"></span></div><span id="status" class="muted">Klar</span></header><div id="msg" class="notice hidden"></div>
@@ -325,7 +363,45 @@ $('#generateLocalityReport').onclick=async()=>{
   const envRows=er.map(r=>`<tr><td>${fmtDate(r.measured_at)}</td><td>${esc(cageName(r.cage_id))}</td><td>${r.sea_temperature_c??'–'}</td><td>${r.air_temperature_c??'–'}</td><td>${r.wind_speed_m_s??'–'}</td><td>${esc(r.wind_direction||'–')}</td><td>${r.oxygen_value??'–'} ${r.oxygen_value==null?'':esc(r.oxygen_unit==='mg_l'?'mg/l':'% metning')}</td><td>${esc(r.note||'')}</td></tr>`).join('');
   const total=mr.reduce((sum,r)=>sum+items.filter(i=>i.report_id===r.id).reduce((n,i)=>n+Number(i.fish_count||0),0),0);
   const w=window.open('','_blank');if(!w)throw Error('Nettleseren blokkerte rapportvinduet. Tillat popup-vinduer for Arbeidsportalen.');
-  w.document.write(`<!doctype html><html lang="no"><head><meta charset="utf-8"><title>Driftsrapport ${esc(loc?.name||'Lokalitet')}</title><style>body{font:14px Arial,sans-serif;color:#17212b;margin:28px}h1,h2{margin:0 0 10px}h2{margin-top:28px;border-bottom:1px solid #999;padding-bottom:6px}p{color:#465563}table{width:100%;border-collapse:collapse;margin-top:12px}th,td{border:1px solid #b8c1c8;padding:7px;text-align:left;vertical-align:top}th{background:#edf2f5}.summary{padding:12px;background:#edf2f5;margin:16px 0}@media print{button{display:none}body{margin:12mm}}</style></head><body><h1>Driftsrapport – ${esc(loc?.name||'Lokalitet')}</h1><p>Periode: ${esc(from)} til ${esc(to)} · Generert: ${new Date().toLocaleString('no-NO')}</p><div class="summary"><b>Alle merder på lokaliteten samlet</b><br>Dødfiskregistreringer: ${mr.length} · Registrert antall fisk fordelt på årsak: ${total} · Miljømålinger: ${er.length}</div><h2>Dødfisk og opptak – alle merder</h2><table><thead><tr><th>Tidspunkt</th><th>Merd</th><th>Status</th><th>Dødsårsak / antall</th><th>Merknad</th></tr></thead><tbody>${mortalityRows||'<tr><td colspan="5">Ingen dødfiskregistreringer i perioden.</td></tr>'}</tbody></table><h2>Miljødata – alle målinger</h2><table><thead><tr><th>Tidspunkt</th><th>Merd / område</th><th>Sjø °C</th><th>Luft °C</th><th>Vind m/s</th><th>Vindretning</th><th>Oksygen</th><th>Merknad</th></tr></thead><tbody>${envRows||'<tr><td colspan="8">Ingen miljømålinger i perioden.</td></tr>'}</tbody></table><p>Rapporten inkluderer alle lagrede registreringer for valgt lokalitet i perioden, uavhengig av merd.</p><button onclick="window.print()">Skriv ut / lagre som PDF</button></body></html>`);w.document.close();box.textContent=`Rapport klar: ${mr.length} dødfiskregistreringer og ${er.length} miljømålinger på ${loc?.name||'lokaliteten'}.`;
+  w.document.write(`<!doctype html><html lang="no"><head><meta charset="utf-8"><title>Driftsrapport ${esc(loc?.name||'Lokalitet')}</title><style>body{font:14px Arial,sans-serif;color:#17212b;margin:28px}h1,h2{margin:0 0 10px}h2{margin-top:28px;border-bottom:1px solid #999;padding-bottom:6px}p{color:#465563}table{width:100%;border-collapse:collapse;margin-top:12px}th,td{border:1px solid #b8c1c8;padding:7px;text-align:left;vertical-align:top}th{background:#edf2f5}.summary{padding:12px;background:#edf2f5;margin:16px 0}@media print{button{display:none}body{margin:12mm}}
+/* TV-FULLSKJERM: lås TV-konto til hele skjermflaten, uten maks-bredde eller sidekolonner */
+html:has(body.tv-account), html:has(body.tv-kiosk),
+html:has(body.tv-account) body, html:has(body.tv-kiosk) body {
+  width:100%; height:100%; min-height:100%; margin:0; overflow:hidden;
+}
+body.tv-account #app, body.tv-kiosk #app,
+#app.tv-account, #app.tv-kiosk {
+  display:block!important; position:fixed!important; inset:0!important;
+  width:100vw!important; height:100vh!important; height:100dvh!important;
+  min-height:0!important; max-width:none!important; margin:0!important;
+  padding:0!important; overflow:hidden!important;
+}
+body.tv-account #app>main, body.tv-kiosk #app>main,
+#app.tv-account>main, #app.tv-kiosk>main {
+  display:block!important; position:absolute!important; inset:0!important;
+  width:100%!important; height:100%!important; min-height:0!important;
+  max-width:none!important; margin:0!important; padding:0!important;
+  overflow:hidden!important;
+}
+body.tv-account #tv, body.tv-kiosk #tv {
+  display:block!important; position:absolute!important; inset:0!important;
+  width:100%!important; height:100%!important; min-height:0!important;
+  margin:0!important; padding:0!important; overflow:hidden!important;
+}
+body.tv-account #tv>.card, body.tv-kiosk #tv>.card {
+  width:100%!important; height:100%!important; min-height:0!important;
+  max-width:none!important; margin:0!important; padding:1.2vw!important;
+  border:0!important; border-radius:0!important; box-shadow:none!important;
+}
+body.tv-account #tvContent, body.tv-kiosk #tvContent {
+  width:100%!important; max-width:none!important; min-width:0!important;
+}
+@media(max-width:760px){
+  body.tv-account #app>main, body.tv-kiosk #app>main {overflow:auto!important}
+  body.tv-account #tv, body.tv-kiosk #tv {position:relative!important;min-height:100dvh!important;overflow:visible!important}
+  body.tv-account #tv>.card, body.tv-kiosk #tv>.card {min-height:100dvh!important;height:auto!important}
+}
+</style></head><body><h1>Driftsrapport – ${esc(loc?.name||'Lokalitet')}</h1><p>Periode: ${esc(from)} til ${esc(to)} · Generert: ${new Date().toLocaleString('no-NO')}</p><div class="summary"><b>Alle merder på lokaliteten samlet</b><br>Dødfiskregistreringer: ${mr.length} · Registrert antall fisk fordelt på årsak: ${total} · Miljømålinger: ${er.length}</div><h2>Dødfisk og opptak – alle merder</h2><table><thead><tr><th>Tidspunkt</th><th>Merd</th><th>Status</th><th>Dødsårsak / antall</th><th>Merknad</th></tr></thead><tbody>${mortalityRows||'<tr><td colspan="5">Ingen dødfiskregistreringer i perioden.</td></tr>'}</tbody></table><h2>Miljødata – alle målinger</h2><table><thead><tr><th>Tidspunkt</th><th>Merd / område</th><th>Sjø °C</th><th>Luft °C</th><th>Vind m/s</th><th>Vindretning</th><th>Oksygen</th><th>Merknad</th></tr></thead><tbody>${envRows||'<tr><td colspan="8">Ingen miljømålinger i perioden.</td></tr>'}</tbody></table><p>Rapporten inkluderer alle lagrede registreringer for valgt lokalitet i perioden, uavhengig av merd.</p><button onclick="window.print()">Skriv ut / lagre som PDF</button></body></html>`);w.document.close();box.textContent=`Rapport klar: ${mr.length} dødfiskregistreringer og ${er.length} miljømålinger på ${loc?.name||'lokaliteten'}.`;
  }catch(e){box.innerHTML='<span class="error">Kunne ikke lage rapport: '+esc(e.message||e)+'</span>';console.error(e)}
 };
 $('#mortLocality').onchange=()=>opts($('#mortCage'),cache.cages.filter(c=>c.locality_id===$('#mortLocality').value),'name','id','Velg merd');$('#mortalityForm').onsubmit=async e=>{e.preventDefault();try{let f=e.target,d=formData(f);if(d.status==='not_collected'&&!d.note.trim())throw Error('Merknad er påkrevd når dødfisk ikke er tatt opp.');let {data:r,error}=await db.from('mortality_reports').insert({locality_id:d.locality_id,cage_id:d.cage_id,status:d.status,note:d.note||null,recorded_by:user.id}).select().single();if(error)throw error;let items=[...$('#causeInputs').querySelectorAll('[data-cause]')].map(i=>({report_id:r.id,cause_id:i.dataset.cause,fish_count:Number(i.value)})).filter(x=>x.fish_count>0);if(items.length){let z=await db.from('mortality_report_items').insert(items);if(z.error)throw z.error}f.reset();await loadMortality();say('Dødfiskregistreringen er lagret.')}catch(x){fail(x)}};
